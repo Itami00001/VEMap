@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import NewspaperChat from '../features/map/NewspaperChat'
+import DataPrefetch from '../features/DataPrefetch'
 import { api } from '../services/api'
 import type { NewspaperCatalog } from '../services/api'
+
+const NewspaperChat = lazy(() => import('../features/map/NewspaperChat'))
 
 interface ChatSelection {
   cityId: string
@@ -18,6 +20,7 @@ export interface LayoutContext {
 export default function Layout() {
   const [dark, setDark] = useState(false)
   const [chatOpen, updateChatOpen] = useState(false)
+  const [chatStarted, setChatStarted] = useState(false)
   const [chatSource, setChatSource] = useState<ChatSelection | null>(null)
   const [catalog, setCatalog] = useState<NewspaperCatalog | null>(null)
   const [catalogError, setCatalogError] = useState(false)
@@ -39,6 +42,7 @@ export default function Layout() {
     if (open && !chatOpen) {
       chatOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setCatalogError(false)
+      setChatStarted(true)
     }
     updateChatOpen(open)
   }
@@ -66,6 +70,7 @@ export default function Layout() {
           <NavLink to="/about">О проекте</NavLink>
         </nav>
         <div className="nav-actions">
+          <DataPrefetch />
           <button type="button" className="nav-icon" aria-label="Тёмная тема" title="Сменить тему"
             aria-pressed={dark} onClick={() => setDark(!dark)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -85,14 +90,17 @@ export default function Layout() {
         </div>
       </header>
       <main className="site-main">
-        <Outlet context={{ chatOpen, setChatOpen, setChatSource } satisfies LayoutContext} />
+        <Suspense fallback={<p className="page" role="status">Загружаем раздел…</p>}>
+          <Outlet context={{ chatOpen, setChatOpen, setChatSource } satisfies LayoutContext} />
+        </Suspense>
       </main>
       {!onMap && <footer className="site-footer">
         <span>VEMap · Историческая пресса на карте</span>
       </footer>}
-      <NewspaperChat open={chatOpen} selection={chatSource} onSelect={setChatSource}
-        catalog={catalog} catalogError={catalogError}
-        onClose={closeChat} />
+      {chatStarted && <Suspense fallback={chatOpen && <p role="status" className="atlas-prefetch-notice">Открываем чат…</p>}>
+        <NewspaperChat open={chatOpen} selection={chatSource} onSelect={setChatSource}
+          catalog={catalog} catalogError={catalogError} onClose={closeChat} />
+      </Suspense>}
     </div>
   )
 }

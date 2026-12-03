@@ -4,7 +4,6 @@ import { formatPeriodTitle } from './TimeSlider'
 import type { City, CityMood, NewspaperSource, TimePeriod } from '../../types'
 
 const NewspaperReader = lazy(() => import('./NewspaperReader'))
-const NewspaperThumbnail = lazy(() => import('./NewspaperThumbnail'))
 
 export interface CityPanelProps {
   city: City | undefined
@@ -37,9 +36,7 @@ export default function CityPanel({ city, cityId, mood, period, loading, error, 
             const { id, title, source_page: page, available } = source
             const active = selected?.id === id && selected.source_page === page
             return <li key={id + ':' + page}>
-              {available && <Suspense fallback={null}>
-                <NewspaperThumbnail url={newspaperUrl(id, page)} page={page} />
-              </Suspense>}
+              {available && <div className="atlas-pdf-thumb" aria-hidden="true"><span>PDF</span></div>}
               <div>
                 <strong>{title}</strong>
                 <p>Страница {page}{!available && ' · PDF недоступен'}</p>

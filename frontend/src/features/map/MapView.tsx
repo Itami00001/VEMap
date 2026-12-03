@@ -1,8 +1,9 @@
+import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import type { MapLayerMouseEvent, StyleSpecification } from 'maplibre-gl'
-import { GEOJSON_URL, WORLD_GEOJSON_URL } from '../../services/api'
+import { CLAIMS_GEOJSON_URL, GEOJSON_URL, WORLD_GEOJSON_URL } from '../../services/api'
 import { CITY_CLUSTER_LAYER } from './CityMarkers'
 import { MOOD_STOPS } from './color'
 import HistoricalBordersLayer from './historical/HistoricalBordersLayer'
@@ -37,7 +38,6 @@ type Expression = unknown[]
 
 const RUSSIA_FILL = '#416d73'
 const LAND_FILL = '#424953'
-const CLAIMS_GEOJSON_URL = `${import.meta.env.BASE_URL}data/geo/russian-claims-2022.geojson`
 const isCrimea: Expression = ['in', ['get', 'region_id'], ['literal', ['RU-CR', 'RU-SEV']]]
 
 export function BoundaryNote({ historical = false }: { historical?: boolean }) {

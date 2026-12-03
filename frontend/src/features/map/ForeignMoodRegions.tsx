@@ -3,12 +3,12 @@ import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon'
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import type { GeoJSONSource, Map as LibreMap } from 'maplibre-gl'
 import type { City, CityMood } from '../../types'
+import { FOREIGN_GEOJSON_URL } from '../../services/api'
 import { MOOD_STOPS } from './color'
 
 const SOURCE_ID = 'foreign-mood-regions'
 const FILL_LAYER_ID = 'foreign-mood-regions-fill'
 const LINE_LAYER_ID = 'foreign-mood-regions-line'
-const REGION_URL = `${import.meta.env.BASE_URL}data/geo/foreign-regions.geojson`
 
 type RegionProperties = { adm1_id: string; name: string }
 type Regions = FeatureCollection<Polygon | MultiPolygon, RegionProperties>
@@ -59,7 +59,7 @@ export default function ForeignMoodRegions({ map, cities, moods }: {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch(REGION_URL, { signal: controller.signal })
+    fetch(FOREIGN_GEOJSON_URL, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Could not load foreign administrative regions')
         const data: Regions = await response.json()

@@ -115,6 +115,15 @@ async function requestWithSignal<T>(path: string, signal: AbortSignal, init?: Re
 
 export const GEOJSON_URL = `${import.meta.env.BASE_URL}data/geo/russia-regions.geojson`
 export const WORLD_GEOJSON_URL = `${import.meta.env.BASE_URL}data/geo/world-countries-ru-view.geojson`
+export const ARCHIVE_PAGE_SIZE = 12
+export const CLAIMS_GEOJSON_URL = `${import.meta.env.BASE_URL}data/geo/russian-claims-2022.geojson`
+export const FOREIGN_GEOJSON_URL = `${import.meta.env.BASE_URL}data/geo/foreign-regions.geojson`
+
+export const mapPointsPath = (year: number, month?: number | null) =>
+  `/api/map/${year}${month != null ? `?month=${month}` : ''}`
+export const cityMoodsPath = (year: number, month?: number | null) =>
+  `/api/cities/moods?year=${year}${month != null ? `&month=${month}` : ''}`
+
 const empty = <T,>(value: T) => Promise.resolve(value)
 
 function demoComparison(a = DEMO_PERIODS[0], b = DEMO_PERIODS[1]): Comparison {
@@ -155,7 +164,7 @@ export const api = {
   getYears: (signal?: AbortSignal) => USE_MOCKS ? empty([...new Set(DEMO_PERIODS.map((p) => p.year))]) : requestWithSignal<number[]>('/api/years', signal!),
   getPeriods: (signal?: AbortSignal) => USE_MOCKS ? empty(DEMO_PERIODS) : requestWithSignal<TimePeriod[]>('/api/periods', signal!),
   getCities: (signal?: AbortSignal) => USE_MOCKS ? empty(DEMO_CITIES) : requestWithSignal<City[]>('/api/cities', signal!),
-  getMapPoints: (year: number, month?: number | null, signal?: AbortSignal) => USE_MOCKS ? empty(demoMapPoints({ year, month: month ?? null })) : requestWithSignal<MapPoint[]>(`/api/map/${year}${month != null ? `?month=${month}` : ''}`, signal!),
+  getMapPoints: (year: number, month?: number | null, signal?: AbortSignal) => USE_MOCKS ? empty(demoMapPoints({ year, month: month ?? null })) : requestWithSignal<MapPoint[]>(mapPointsPath(year, month), signal!),
   getRegionHistory: (regionId: string, signal?: AbortSignal) => USE_MOCKS ? empty(demoRegionHistory(regionId)) : requestWithSignal<HistoryPoint[]>(`/api/regions/${encodeURIComponent(regionId)}/history`, signal!),
   getCityTable: (year: number, month?: number | null, signal?: AbortSignal) => USE_MOCKS
     ? empty(demoCityTable({ year, month: month ?? null }))
@@ -168,7 +177,7 @@ export const api = {
     : requestWithSignal<CompareRow[]>(`/api/compare?year_a=${a.year}&year_b=${b.year}`, signal!),
   getCityMoods: (year: number, month?: number | null, signal?: AbortSignal) => USE_MOCKS
     ? empty(demoCityMoods({ year, month: month ?? null }))
-    : requestWithSignal<CityMood[]>(`/api/cities/moods?year=${year}${month != null ? `&month=${month}` : ''}`, signal!),
+    : requestWithSignal<CityMood[]>(cityMoodsPath(year, month), signal!),
   getCityHistory: (cityId: string, signal?: AbortSignal) => USE_MOCKS ? empty(demoCityHistory(cityId)) : requestWithSignal<HistoryPoint[]>(`/api/cities/${encodeURIComponent(cityId)}/history`, signal!),
   getData: (year: number, month?: number | null, signal?: AbortSignal) => USE_MOCKS 
     ? empty(demoRegionData({ year, month: month ?? null }))

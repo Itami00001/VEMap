@@ -5,7 +5,6 @@ import { wiki } from '../services/wiki'
 import type { WikiSummary } from '../services/wiki'
 import { atlasArt } from '../features/atlasArt'
 
-const NewspaperThumbnail = lazy(() => import('../features/map/NewspaperThumbnail'))
 const WikiMapPreview = lazy(() => import('../features/map/WikiMapPreview'))
 
 const publishedDate = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeZone: 'Europe/Moscow' })
@@ -13,9 +12,7 @@ const publishedDate = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeZ
 function PublicationTile({ article }: { article: WikiSummary }) {
   return (
     <Link to={`/wiki/${article.id}`} className="wiki-tile">
-      <Suspense fallback={<div className="atlas-pdf-thumb" aria-hidden="true">PDF</div>}>
-        {article.file_count > 0 && <NewspaperThumbnail url={wiki.pdf(article.id, 0)} />}
-      </Suspense>
+      {article.file_count > 0 && <div className="atlas-pdf-thumb" aria-hidden="true"><span>PDF</span></div>}
       <div className="atlas-wiki-tile-copy">
         <time dateTime={article.date}>{publishedDate.format(new Date(article.date))}</time>
         <h2>{article.title}</h2>

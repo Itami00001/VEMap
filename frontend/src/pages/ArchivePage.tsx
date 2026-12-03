@@ -1,14 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, newspaperUrl } from '../services/api'
+import { ARCHIVE_PAGE_SIZE, api, newspaperUrl } from '../services/api'
 import type { NewspaperCatalog } from '../services/api'
 import type { NewspaperSource } from '../types'
 import type { LayoutContext } from '../app/Layout'
 import { useOutletContext } from 'react-router-dom'
 
 const NewspaperReader = lazy(() => import('../features/map/NewspaperReader'))
-const NewspaperThumbnail = lazy(() => import('../features/map/NewspaperThumbnail'))
-const PAGE_SIZE = 12
 
 const highlights1900 = [
   { id: 'f08bb289-c5b6-5a9b-a23c-343512ad1a00', page: 1,
@@ -118,8 +116,8 @@ export default function ArchivePage({ presetYear }: { presetYear?: string }) {
     (!year || publicationYear(item) === year) && (item.title + ' ' + item.source_pdf).toLocaleLowerCase('ru').includes(input))
   const issueId = search.get('issue')
   const issue = available.find((item) => item.id === issueId || item.source_pdf === issueId)
-  const pageCount = Math.ceil(filtered.length / PAGE_SIZE)
-  const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  const pageCount = Math.ceil(filtered.length / ARCHIVE_PAGE_SIZE)
+  const visible = filtered.slice(page * ARCHIVE_PAGE_SIZE, (page + 1) * ARCHIVE_PAGE_SIZE)
 
   return <>
     <div className="atlas-archive-filters">
@@ -141,9 +139,7 @@ export default function ArchivePage({ presetYear }: { presetYear?: string }) {
     {catalog && issueId && !issue && <p className="alert error" role="alert">Выпуск не найден в архиве.</p>}
     <div className="atlas-issue-grid">
       {visible.map((item) => <article key={item.id} className="atlas-issue">
-        <Suspense fallback={<div className="atlas-pdf-thumb" aria-hidden="true">PDF</div>}>
-          <NewspaperThumbnail url={newspaperUrl(item.id, 1)} />
-        </Suspense>
+        <div className="atlas-pdf-thumb" aria-hidden="true"><span>PDF</span></div>
         <div>
           <h2>{item.title}</h2>
           {publicationYear(item) && <p>{publicationYear(item)}</p>}

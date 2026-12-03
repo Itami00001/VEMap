@@ -1,15 +1,18 @@
 import { createBrowserRouter, createHashRouter, Navigate, useLocation } from 'react-router-dom'
+import { lazy } from 'react'
 import Layout from './Layout'
-import AboutPage from '../pages/AboutPage'
-import ComparePage from '../pages/ComparePage'
-import DataPage from '../pages/DataPage'
 import Landing from '../pages/Landing'
-import ArchivePage, { ArchiveLayout } from '../pages/ArchivePage'
-import MapPage from '../pages/MapPage'
-import WikiPage from '../pages/WikiPage'
-import WikiArticlePage from '../pages/WikiArticlePage'
-import AdminDashboard from '../pages/admin/AdminDashboard'
-import AdminLogin from '../pages/admin/AdminLogin'
+
+const MapPage = lazy(() => import('../pages/MapPage'))
+const ArchivePage = lazy(() => import('../pages/ArchivePage'))
+const ArchiveLayout = lazy(() => import('../pages/ArchivePage').then(({ ArchiveLayout }) => ({ default: ArchiveLayout })))
+const AboutPage = lazy(() => import('../pages/AboutPage'))
+const ComparePage = lazy(() => import('../pages/ComparePage'))
+const DataPage = lazy(() => import('../pages/DataPage'))
+const WikiPage = lazy(() => import('../pages/WikiPage'))
+const WikiArticlePage = lazy(() => import('../pages/WikiArticlePage'))
+const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'))
+const AdminLogin = lazy(() => import('../pages/admin/AdminLogin'))
 
 function LegacyDataPage() {
   const { search } = useLocation()

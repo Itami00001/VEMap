@@ -1,3 +1,4 @@
+import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Marker } from 'maplibre-gl'
 import type { Map as LibreMap } from 'maplibre-gl'

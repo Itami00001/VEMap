@@ -388,3 +388,39 @@
   .atlas-map .timeline-ticks button { font-size: 9px; }
   .atlas-app .wiki-tile { flex-wrap: wrap; }
 }
+.atlas-prefetch { display: inline-flex; }
+.atlas-prefetch-button { font-size: .82rem; padding: 6px 9px; }
+.atlas-prefetch-notice {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  z-index: 125;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(390px, calc(100vw - 32px));
+  padding: 12px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: 0 8px 26px #0003;
+}
+.atlas-prefetch-ring {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  border-radius: 50%;
+}
+.atlas-prefetch-ring strong {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  background: var(--panel);
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-prefetch-notice p { margin: 3px 0 0; font-size: .85rem; }
+.atlas-prefetch-notice button { align-self: flex-start; }
