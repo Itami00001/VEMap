@@ -55,6 +55,8 @@ export default function MapPage() {
   const city = cities.find((item) => item.city_id === cityId)
   const region = regions.find((item) => item.region_id === regionId)
   const snapshot = historicalRangeForYear(period?.year ?? null, period?.month ?? null)
+  const archiveYear = period?.month === 0 ? period.year : null
+  const noYearData = archiveYear !== null && !loading && !error && !cityMoods.length && !Object.keys(points).length
   const mood = cityMoods.find((item) => item.city_id === cityId) ?? null
   const activeSource = mood?.sources?.some((item) => item.available && item.id === sourcePdf) ? sourcePdf : null
   const normalized = query.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
@@ -134,8 +136,9 @@ export default function MapPage() {
         <DemoBadge />
       </div>
 
-      {(error || loading) && <p className="atlas-map-status" role={error ? 'alert' : 'status'}>
-        {error ? 'Не удалось загрузить данные за период.' : 'Загрузка данных…'}
+      {(error || loading || noYearData) && <p className="atlas-map-status" role={error ? 'alert' : 'status'}>
+        {error ? 'Не удалось загрузить данные за период.' : loading ? 'Загрузка данных…'
+          : <>Для карты за этот год пока нет оценок. <Link to={`/archive/${archiveYear}`}>Газеты за ${archiveYear} год</Link></>}
       </p>}
 
       <div className="atlas-map-timeline">
@@ -185,10 +188,13 @@ export default function MapPage() {
           }} />}
         {panel === 'sources' && !cityId && region && <RegionDetails key={region.region_id}
           region={region} period={period} point={points[region.region_id] ?? null} />}
+        {panel === 'sources' && archiveYear !== null && (cityId || region) && <p>
+          <Link className="btn" to={`/archive/${archiveYear}`}>Все газеты за ${archiveYear} год</Link>
+        </p>}
         {panel === 'sources' && !cityId && !region && <>
           <h2>Источники</h2>
           <p>Выберите город или регион на карте, чтобы открыть данные и газетные страницы за выбранный период.</p>
-          <Link className="btn" to="/archive">Открыть архив газет</Link>
+          <Link className="btn" to={archiveYear === null ? "/archive" : `/archive/${archiveYear}`}>Открыть архив газет</Link>
         </>}
       </aside>
     </section>

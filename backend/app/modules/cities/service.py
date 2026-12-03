@@ -47,23 +47,12 @@ def get_region_aggregates(db: Session, year: int, month: int) -> list[MapPointOu
 
     Города без region_id (вне РФ) не включаются.
     """
-    rows = (
-        db.query(CityMoodRecord, City.region_id)
-        .join(City, City.city_id == CityMoodRecord.city_id)
-        .filter(
-            CityMoodRecord.year == year,
-            CityMoodRecord.month == month,
-            CityMoodRecord.is_public.is_(True),
-            City.region_id.is_not(None),
-        )
-        .all()
-    )
-    by_region: dict[str, list[CityMoodRecord]] = {}
-    for rec, region_id in rows:
-        by_region.setdefault(region_id, []).append(rec)
+    by_region: dict[str, list[tuple[float, int]]] = {}
+    for row in get_city_moods(db, year, month):
+        if row["region_id"] is not None:
+            by_region.setdefault(row["region_id"], []).append((row["mood_index"], row["responses_count"]))
     out: list[MapPointOut] = []
-    for region_id, recs in sorted(by_region.items()):
-        weighted = [(r.mood_index, r.n_lines or 0) for r in recs]
+    for region_id, weighted in sorted(by_region.items()):
         mood, count = weighted_mood(weighted)
         out.append(
             MapPointOut(
@@ -83,10 +72,10 @@ def get_city_moods(db: Session, year: int, month: int | None) -> list[dict]:
         .join(City, City.city_id == CityMoodRecord.city_id)
         .filter(CityMoodRecord.year == year, CityMoodRecord.is_public.is_(True))
     )
-    if month is not None:
+    if month is not None and month != 0:
         query = query.filter(CityMoodRecord.month == month)
     rows = query.all()
-    return [
+    observations = [
         {
             "city_id": rec.city_id,
             "month": rec.month,
@@ -98,6 +87,19 @@ def get_city_moods(db: Session, year: int, month: int | None) -> list[dict]:
         }
         for rec, name_ru, region_id, country in rows
     ]
+    if month != 0:
+        return observations
+
+    # Imported annual observations may already include the monthly records.
+    annual = {row["city_id"]: row for row in observations if row["month"] == 0}
+    monthly: dict[str, list[dict]] = {}
+    for row in observations:
+        if row["city_id"] not in annual:
+            monthly.setdefault(row["city_id"], []).append(row)
+    for city_id, items in monthly.items():
+        mood, count = weighted_mood([(row["mood_index"], row["responses_count"]) for row in items])
+        annual[city_id] = {**items[0], "month": 0, "mood_index": mood, "responses_count": count}
+    return list(annual.values())
 
 
 def get_city_history(db: Session, city_id: str) -> list[dict]:

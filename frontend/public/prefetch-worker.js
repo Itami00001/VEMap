@@ -7,7 +7,7 @@ self.addEventListener('activate', (event) => {
 
 function isPublicData(path) {
   return path.startsWith('/data/geo/') || /^\/maplibre-gl-(worker|shared)\.mjs$/.test(path) ||
-    /^\/api\/(periods|cities|cities\/moods|regions|newspaper-catalog|map\/\d{4}|newspapers\/[a-f0-9-]+)$/.test(path)
+    /^\/api\/(periods|cities|cities\/moods|data\/cities|regions|newspaper-catalog|map\/\d{4}|newspapers\/[a-f0-9-]+)$/.test(path)
 }
 
 function fresh(response) {

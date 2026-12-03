@@ -59,18 +59,24 @@ def list_cities(db: Session = Depends(get_db)):
 
 @router.get("/cities/moods", response_model=list[CityMoodOut])
 def city_moods(year: int, month: int | None = None, db: Session = Depends(get_db)):
-    # City observations are monthly. A yearly survey is a distinct period.
+    # Missing month is the survey view. Month zero is the archive year.
     if month is None:
         return []
     rows = city_service.get_city_moods(db, year, month)
-    query = db.query(CityMoodSource).filter(CityMoodSource.year == year, CityMoodSource.month == month)
-    sources_by_period = defaultdict(list)
+    if not rows:
+        return rows
+    query = db.query(CityMoodSource).filter(CityMoodSource.year == year)
+    if month != 0:
+        query = query.filter(CityMoodSource.month == month)
+    else:
+        query = query.filter(CityMoodSource.city_id.in_([row["city_id"] for row in rows]))
+    sources_by_city = defaultdict(dict)
     _, by_filename = issues(db)
     for source in query.order_by(CityMoodSource.source_pdf, CityMoodSource.source_page):
         issue = by_filename[source.source_pdf]
-        sources_by_period[(source.city_id, source.month)].append(issue.as_output(source.source_page))
+        sources_by_city[source.city_id][issue.id, source.source_page] = issue.as_output(source.source_page)
     for row in rows:
-        row["sources"] = sources_by_period[(row["city_id"], row["month"])]
+        row["sources"] = list(sources_by_city[row["city_id"]].values())
     return rows
 
 

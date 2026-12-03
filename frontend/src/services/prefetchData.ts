@@ -1,12 +1,13 @@
 import {
   ARCHIVE_PAGE_SIZE, CLAIMS_GEOJSON_URL, FOREIGN_GEOJSON_URL, GEOJSON_URL, WORLD_GEOJSON_URL,
-  cityMoodsPath, mapPointsPath, newspaperUrl,
+  cityMoodsPath, cityTablePath, mapPointsPath, newspaperUrl,
 } from './api'
 import type { NewspaperCatalog } from './api'
-import type { TimePeriod } from '../types'
+import type { CityDataRow, TimePeriod } from '../types'
 import { historicalRangeForYear } from '../features/map/historical/historicalBorders'
 
-const CACHE = 'vemap-public-data-v1'
+import { cityCsvCacheKey, makeCityCsv, PUBLIC_DATA_CACHE } from './cityCsv'
+import { formatPeriod } from '../features/map/TimeSlider'
 const MAP_TTL = 60 * 60 * 1000
 const PDF_TTL = 24 * MAP_TTL
 const PDF_LIMIT = 12 * 1024 * 1024
@@ -15,6 +16,9 @@ const PDF_CHUNK = 256 * 1024
 
 export interface PrefetchProgress {
   percent: number
+  stage: 'map' | 'csv' | 'pdf'
+  savedCsv: number
+  totalCsv: number
   skipped: number
   savedPdfs: number
   warmedPdfs: number
@@ -88,7 +92,7 @@ export async function prefetchData(signal: AbortSignal, onProgress: (progress: P
   await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}prefetch-worker.js`)
   await navigator.serviceWorker.ready
   signal.throwIfAborted()
-  const cache = await caches.open(CACHE)
+  const cache = await caches.open(PUBLIC_DATA_CACHE)
   const [periodsResult, catalogResult] = await Promise.all([
     download(cache, '/api/periods', signal),
     download(cache, '/api/newspaper-catalog', signal),
@@ -115,12 +119,17 @@ export async function prefetchData(signal: AbortSignal, onProgress: (progress: P
     }
   }
 
-  const total = 2 + paths.size + pdfs.length
+  const total = 2 + paths.size + periods.length + pdfs.length
   let completed = 2
   let skipped = 0
   let savedPdfs = 0
   let warmedPdfs = 0
-  function report() { onProgress({ percent: Math.floor(completed / total * 100), skipped, savedPdfs, warmedPdfs }) }
+  let savedCsv = 0
+  let stage: PrefetchProgress['stage'] = 'map'
+  function report() {
+    onProgress({ percent: Math.floor(completed / total * 100), stage, skipped, savedCsv,
+      totalCsv: periods.length, savedPdfs, warmedPdfs })
+  }
   report()
 
   const queue = paths.values()
@@ -139,6 +148,33 @@ export async function prefetchData(signal: AbortSignal, onProgress: (progress: P
   }
   await Promise.all([fetchMapData(), fetchMapData()])
 
+  stage = 'csv'
+  report()
+  const csvQueue = [...periods].reverse().values()
+  async function fetchCsv() {
+    for (const period of csvQueue) {
+      signal.throwIfAborted()
+      try {
+        const { response } = await download(cache, cityTablePath(period.year, period.month), signal)
+        const rows: CityDataRow[] = await response.json()
+        rows.sort((a, b) => a.name_ru.localeCompare(b.name_ru, 'ru'))
+        const key = formatPeriod(period)
+        await cache.put(cityCsvCacheKey(key), new Response(makeCityCsv(rows, key), {
+          headers: { 'x-vemap-expires': response.headers.get('x-vemap-expires') ?? '0' },
+        }))
+        savedCsv++
+      } catch {
+        signal.throwIfAborted()
+        skipped++
+      }
+      completed++
+      report()
+    }
+  }
+  await Promise.all([fetchCsv(), fetchCsv()])
+
+  stage = 'pdf'
+  report()
   let remaining = PDF_BUDGET
   for (const path of pdfs) {
     signal.throwIfAborted()

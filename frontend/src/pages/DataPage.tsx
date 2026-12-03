@@ -7,12 +7,7 @@ import RegionTable from '../features/data/RegionTable'
 import DemoBadge from '../features/map/DemoBadge'
 import { formatPeriod } from '../features/map/TimeSlider'
 
-function csvCell(value: string | number | null) {
-  if (value == null) return ''
-  if (typeof value === 'number') return String(value)
-  const safe = /^[\s]*[=+@-]/.test(value) ? "'" + value : value
-  return '"' + safe.replaceAll('"', '""') + '"'
-}
+import { makeCityCsv, readCachedCityCsv } from '../services/cityCsv'
 
 export default function DataPage() {
   const [periods, setPeriods] = useState<TimePeriod[]>([])
@@ -84,11 +79,11 @@ export default function DataPage() {
     }
   }
 
-  function download() {
-    const columns = ['Город', 'Регион', 'Период', 'Индекс настроения', 'Объём выборки', 'Изменение']
-    const csv = [columns, ...view.map((r) => [r.name_ru, r.region_name, key,
-      r.mood_index, r.responses_count, r.change_from_prev])].map((row) => row.map(csvCell).join(',')).join('\r\n')
-    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
+  async function download() {
+    if (!key) return
+    const cached = !region && !query.trim() && sortKey === 'name' && sortDir === 1
+      ? await readCachedCityCsv(key).catch(() => null) : null
+    const url = URL.createObjectURL(cached ?? makeCityCsv(view, key))
     const link = document.createElement('a')
     link.href = url
     link.download = `vemap-${key}.csv`

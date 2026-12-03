@@ -124,6 +124,9 @@ export const mapPointsPath = (year: number, month?: number | null) =>
 export const cityMoodsPath = (year: number, month?: number | null) =>
   `/api/cities/moods?year=${year}${month != null ? `&month=${month}` : ''}`
 
+export const cityTablePath = (year: number, month?: number | null) =>
+  `/api/data/cities?year=${year}${month != null ? `&month=${month}` : ''}`
+
 const empty = <T,>(value: T) => Promise.resolve(value)
 
 function demoComparison(a = DEMO_PERIODS[0], b = DEMO_PERIODS[1]): Comparison {
@@ -168,7 +171,7 @@ export const api = {
   getRegionHistory: (regionId: string, signal?: AbortSignal) => USE_MOCKS ? empty(demoRegionHistory(regionId)) : requestWithSignal<HistoryPoint[]>(`/api/regions/${encodeURIComponent(regionId)}/history`, signal!),
   getCityTable: (year: number, month?: number | null, signal?: AbortSignal) => USE_MOCKS
     ? empty(demoCityTable({ year, month: month ?? null }))
-    : requestWithSignal<CityDataRow[]>(`/api/data/cities?year=${year}${month != null ? `&month=${month}` : ''}`, signal!),
+    : requestWithSignal<CityDataRow[]>(cityTablePath(year, month), signal!),
   getCityCompare: (a: TimePeriod, b: TimePeriod, signal?: AbortSignal) => USE_MOCKS
     ? empty(demoCompare(a, b))
     : requestWithSignal<CityCompareRow[]>(`/api/compare/cities?year_a=${a.year}${a.month != null ? `&month_a=${a.month}` : ''}&year_b=${b.year}${b.month != null ? `&month_b=${b.month}` : ''}`, signal!),

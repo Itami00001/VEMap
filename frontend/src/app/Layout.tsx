@@ -70,7 +70,6 @@ export default function Layout() {
           <NavLink to="/about">О проекте</NavLink>
         </nav>
         <div className="nav-actions">
-          <DataPrefetch />
           <button type="button" className="nav-icon" aria-label="Тёмная тема" title="Сменить тему"
             aria-pressed={dark} onClick={() => setDark(!dark)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -89,6 +88,7 @@ export default function Layout() {
           </button>}
         </div>
       </header>
+      <DataPrefetch />
       <main className="site-main">
         <Suspense fallback={<p className="page" role="status">Загружаем раздел…</p>}>
           <Outlet context={{ chatOpen, setChatOpen, setChatSource } satisfies LayoutContext} />

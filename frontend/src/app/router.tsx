@@ -30,7 +30,7 @@ export const router = createRouter([
     { path: 'map', element: <MapPage /> },
     { path: 'archive', element: <ArchiveLayout />, children: [
       { index: true, element: <ArchivePage /> },
-      { path: '1900', element: <ArchivePage presetYear="1900" /> },
+      { path: ':year', element: <ArchivePage /> },
       { path: 'data', element: <DataPage /> },
     ] },
     { path: 'data', element: <LegacyDataPage /> },

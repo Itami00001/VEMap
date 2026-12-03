@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
+import { NavLink, Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ARCHIVE_PAGE_SIZE, api, newspaperUrl } from '../services/api'
 import type { NewspaperCatalog } from '../services/api'
 import type { NewspaperSource } from '../types'
@@ -21,18 +21,21 @@ const highlights1900 = [
 
 export function ArchiveLayout() {
   const context = useOutletContext<LayoutContext>()
-  const year1900 = useMatch('/archive/1900') !== null
+  const [search] = useSearchParams()
+  const routeYear = useMatch('/archive/:year')?.params.year
+  const year = routeYear ?? search.get('year') ?? ''
+  const archiveYear = /^(?:18|19|20)\d{2}$/.test(year) ? year : ''
+  const year1900 = archiveYear === '1900'
   return <div className="page atlas-page">
     <div className="atlas-page-heading">
-      <h1>{year1900 ? 'Газеты 1900 года' : 'Архив исторических газет'}</h1>
+      <h1>{year1900 ? 'Газеты 1900 года' : archiveYear ? `Газеты за ${archiveYear} год` : 'Архив исторических газет'}</h1>
       <p>{year1900
         ? 'Оцифрованные газеты 1900 года в PDF, включая «Петербургский листок» и «Приамурские ведомости». Найдите нужный выпуск по названию или городу.'
         : 'Читайте оцифрованные исторические газеты в PDF. Выберите город, год или название выпуска.'}</p>
     </div>
     <nav className="atlas-tabs" aria-label="Разделы архива">
       <NavLink end to="/archive">Все выпуски</NavLink>
-      <a href="/archive/1900" className={year1900 ? 'active' : undefined}
-        aria-current={year1900 ? 'page' : undefined}>Газеты 1900 года</a>
+      <NavLink end to="/archive/1900">Газеты 1900 года</NavLink>
       <NavLink to="/archive/data">Данные</NavLink>
     </nav>
     {year1900 && <section className="atlas-about-steps" aria-label="Выпуски из коллекции">
@@ -48,8 +51,9 @@ export function ArchiveLayout() {
 }
 
 function publicationYear(issue: NewspaperSource) {
-  const text = issue.title + ' ' + issue.source_pdf
-  return text.match(/(?<!\d)((?:18|19|20)\d{2})(?:\d{4})?(?!\d)/)?.[1] ?? ''
+  const date = /(?<!\d)((?:18|19|20)\d{2})(?:\d{4})?(?!\d)/
+  return issue.source_pdf.match(/^((?:18|19|20)\d{2})[-_\d]/)?.[1]
+    ?? issue.title.match(date)?.[1] ?? issue.source_pdf.match(date)?.[1] ?? ''
 }
 
 function ArchiveReader({ issue, onClose, onChat }: {
@@ -73,23 +77,38 @@ function ArchiveReader({ issue, onClose, onChat }: {
   </dialog>
 }
 
-export default function ArchivePage({ presetYear }: { presetYear?: string }) {
+export default function ArchivePage() {
   const [catalog, setCatalog] = useState<NewspaperCatalog | null>(null)
   const [error, setError] = useState(false)
-  const [query, setQuery] = useState('')
-  const [city, setCity] = useState('')
-  const [page, setPage] = useState(0)
   const [search, setSearch] = useSearchParams()
+  const routeYear = useParams().year
   const navigate = useNavigate()
-  const year = presetYear ?? search.get('year') ?? ''
+  const year = routeYear ?? search.get('year') ?? ''
+  const query = search.get('q') ?? ''
+  const city = search.get('city') ?? ''
+
+  function changeFilter(name: string, value: string) {
+    const next = new URLSearchParams(search)
+    next.delete('page')
+    next.delete('issue')
+    if (value) next.set(name, value)
+    else next.delete(name)
+    setSearch(next, { replace: name === 'q' })
+  }
 
   function changeYear(value: string) {
     const next = new URLSearchParams(search)
-    if (value) next.set('year', value)
-    else next.delete('year')
-    setPage(0)
-    if (presetYear) navigate({ pathname: '/archive', search: next.toString() })
-    else setSearch(next)
+    next.delete('page')
+    next.delete('issue')
+    next.delete('year')
+    navigate({ pathname: value ? `/archive/${value}` : '/archive', search: next.toString() })
+  }
+
+  function setPage(value: number) {
+    const next = new URLSearchParams(search)
+    if (value > 0) next.set('page', String(value + 1))
+    else next.delete('page')
+    setSearch(next)
   }
 
   function openIssue(issueId: string | null, replace = false) {
@@ -109,7 +128,7 @@ export default function ArchivePage({ presetYear }: { presetYear?: string }) {
   }, [])
 
   const available = catalog?.archive.filter((item) => item.available) ?? []
-  const years = [...new Set(available.map(publicationYear).filter(Boolean))].sort()
+  const years = [...new Set([...available.map(publicationYear), year].filter(Boolean))].sort()
   const selectedCity = catalog?.cities.find((item) => item.city_id === city)
   const input = query.trim().toLocaleLowerCase('ru')
   const filtered = (selectedCity?.sources ?? available).filter((item) => item.available &&
@@ -117,13 +136,15 @@ export default function ArchivePage({ presetYear }: { presetYear?: string }) {
   const issueId = search.get('issue')
   const issue = available.find((item) => item.id === issueId || item.source_pdf === issueId)
   const pageCount = Math.ceil(filtered.length / ARCHIVE_PAGE_SIZE)
+  const requestedPage = Number(search.get('page')) || 1
+  const page = Math.max(0, Math.min(Math.floor(requestedPage) - 1, pageCount - 1))
   const visible = filtered.slice(page * ARCHIVE_PAGE_SIZE, (page + 1) * ARCHIVE_PAGE_SIZE)
 
   return <>
     <div className="atlas-archive-filters">
       <input type="search" aria-label="Поиск по выпускам" placeholder="Поиск по названию выпуска"
-        value={query} onChange={(event) => { setQuery(event.target.value); setPage(0) }} />
-      <select aria-label="Город" value={city} onChange={(event) => { setCity(event.target.value); setPage(0) }}>
+        value={query} onChange={(event) => changeFilter('q', event.target.value)} />
+      <select aria-label="Город" value={city} onChange={(event) => changeFilter('city', event.target.value)}>
         <option value="">Все города</option>
         {catalog?.cities.filter((item) => item.sources.some((source) => source.available))
           .map((item) => <option key={item.city_id} value={item.city_id}>{item.name_ru}</option>)}
@@ -135,7 +156,8 @@ export default function ArchivePage({ presetYear }: { presetYear?: string }) {
     </div>
     {error && <p className="alert error" role="alert">Не удалось загрузить архив газет.</p>}
     {!catalog && !error && <p role="status">Загрузка архива…</p>}
-    {catalog && !filtered.length && <p>По этим фильтрам выпуски не найдены.</p>}
+    {catalog && !filtered.length && <p>{year && !query && !city
+      ? `В архиве пока нет выпусков за ${year} год.` : 'По этим фильтрам выпуски не найдены.'}</p>}
     {catalog && issueId && !issue && <p className="alert error" role="alert">Выпуск не найден в архиве.</p>}
     <div className="atlas-issue-grid">
       {visible.map((item) => <article key={item.id} className="atlas-issue">

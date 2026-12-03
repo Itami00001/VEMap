@@ -388,7 +388,27 @@
   .atlas-map .timeline-ticks button { font-size: 9px; }
   .atlas-app .wiki-tile { flex-wrap: wrap; }
 }
-.atlas-prefetch { display: inline-flex; }
+.atlas-prefetch {
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  padding: 6px clamp(16px, 4vw, 70px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.atlas-prefetch-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 4px 6px;
+}
+.atlas-prefetch-copy { min-width: 0; font-size: .85rem; }
+.atlas-prefetch-copy p { margin: 2px 0 0; color: var(--text-muted); line-height: 1.35; }
+.atlas-prefetch-status .nav-icon { flex: none; }
+@media (max-width: 550px) {
+  .atlas-prefetch { justify-content: flex-start; }
+}
 .atlas-prefetch-button { font-size: .82rem; padding: 6px 9px; }
 .atlas-prefetch-notice {
   position: fixed;
@@ -408,17 +428,18 @@
 .atlas-prefetch-ring {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  flex: 0 0 58px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
   border-radius: 50%;
 }
 .atlas-prefetch-ring strong {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  background: var(--panel);
+  width: 32px;
+  height: 32px;
+  font-size: .66rem;
+  background: var(--bg);
   border-radius: 50%;
   font-variant-numeric: tabular-nums;
 }
