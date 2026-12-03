@@ -15,7 +15,7 @@ export default function NewspaperReader({ url, initialPage }: { url: string; ini
   const viewer = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const task = getDocument({ url, isEvalSupported: false })
+    const task = getDocument({ url, isEvalSupported: false, disableStream: true, disableAutoFetch: true })
     let disposed = false
     setPdf(null)
     setRenderedPage(null)

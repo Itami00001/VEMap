@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-type Progress = { percent: number; skipped: number; savedPdfs: number }
+type Progress = { percent: number; skipped: number; savedPdfs: number; warmedPdfs: number }
 
 export default function DataPrefetch() {
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -12,7 +12,7 @@ export default function DataPrefetch() {
     if (task.current) return
     const controller = new AbortController()
     task.current = controller
-    setProgress({ percent: 0, skipped: 0, savedPdfs: 0 })
+    setProgress({ percent: 0, skipped: 0, savedPdfs: 0, warmedPdfs: 0 })
     setStatus('running')
     try {
       const { prefetchData } = await import('../services/prefetchData')
@@ -40,7 +40,7 @@ export default function DataPrefetch() {
         <strong>{status === 'running' ? 'Готовим архив и карту' : status === 'error' ? 'Подгрузка прервалась' : 'Подгрузка завершена'}</strong>
         <p>{status === 'running' ? 'Сначала данные карты, затем PDF первого блока.'
           : status === 'error' ? 'Можно повторить. Сохранённые данные останутся в кеше.'
-          : `PDF в кеше: ${progress?.savedPdfs ?? 0}.${progress?.skipped ? ` Пропущено ресурсов: ${progress.skipped}.` : ''}`}</p>
+          : `PDF в кеше: ${progress?.savedPdfs ?? 0}. Подготовлено к открытию: ${progress?.warmedPdfs ?? 0}.${progress?.skipped ? ` Пропущено ресурсов: ${progress.skipped}.` : ''}`}</p>
       </div>
       <button className="nav-icon" type="button" aria-label={status === 'running' ? 'Остановить подгрузку' : 'Закрыть индикатор'}
         onClick={() => { task.current?.abort(); task.current = null; setStatus('idle') }}>×</button>

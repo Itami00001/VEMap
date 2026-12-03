@@ -11,11 +11,13 @@ const MAP_TTL = 60 * 60 * 1000
 const PDF_TTL = 24 * MAP_TTL
 const PDF_LIMIT = 12 * 1024 * 1024
 const PDF_BUDGET = 60 * 1024 * 1024
+const PDF_CHUNK = 256 * 1024
 
 export interface PrefetchProgress {
   percent: number
   skipped: number
   savedPdfs: number
+  warmedPdfs: number
 }
 
 async function download(cache: Cache, path: string, signal: AbortSignal, pdfLimit?: number) {
@@ -51,6 +53,37 @@ async function download(cache: Cache, path: string, signal: AbortSignal, pdfLimi
   return { response: cached, bytes }
 }
 
+async function warmPdf(cache: Cache, path: string, signal: AbortSignal) {
+  const url = new URL(path, location.href)
+  if (url.origin !== location.origin) throw new Error('Возможна только подгрузка с VEMap')
+  for (const [part, range] of [['head', `bytes=0-${PDF_CHUNK - 1}`], ['tail', `bytes=-${PDF_CHUNK}`]]) {
+    const key = new URL(url)
+    key.searchParams.set('vemap-pdf-part', part)
+    const existing = await cache.match(key.href)
+    if (existing && Number(existing.headers.get('x-vemap-expires')) > Date.now()) continue
+    const response = await fetch(url.href, { headers: { Range: range },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]), priority: 'low' })
+    const contentRange = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') ?? '')
+    if (response.status !== 206 || response.redirected || !response.body || !contentRange ||
+      !response.headers.get('content-type')?.includes('application/pdf')) {
+      await response.body?.cancel()
+      throw new Error('PDF range unavailable')
+    }
+    const [, first, last, total] = contentRange.map(Number)
+    const expected = Math.min(total, PDF_CHUNK)
+    if (last - first + 1 !== expected || (part === 'head' ? first !== 0 : last + 1 !== total)) {
+      await response.body.cancel()
+      throw new Error('Unexpected PDF range')
+    }
+    const chunk = await response.blob()
+    if (chunk.size !== expected) throw new Error('Truncated PDF range')
+    await cache.put(key.href, new Response(chunk, { headers: {
+      'content-type': 'application/pdf', 'content-range': contentRange[0],
+      'x-vemap-expires': String(Date.now() + PDF_TTL),
+    } }))
+  }
+}
+
 export async function prefetchData(signal: AbortSignal, onProgress: (progress: PrefetchProgress) => void) {
   await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}prefetch-worker.js`)
   await navigator.serviceWorker.ready
@@ -75,7 +108,9 @@ export async function prefetchData(signal: AbortSignal, onProgress: (progress: P
     .map((issue) => newspaperUrl(issue.id, 1).split('#')[0])
   const requestedPdfs = new Set(pdfs.map((url) => new URL(url, location.href).href))
   for (const entry of await cache.keys()) {
-    if (new URL(entry.url).pathname.startsWith('/api/newspapers/') && !requestedPdfs.has(entry.url)) {
+    const url = new URL(entry.url)
+    url.searchParams.delete('vemap-pdf-part')
+    if (url.pathname.startsWith('/api/newspapers/') && !requestedPdfs.has(url.href)) {
       await cache.delete(entry)
     }
   }
@@ -84,7 +119,8 @@ export async function prefetchData(signal: AbortSignal, onProgress: (progress: P
   let completed = 2
   let skipped = 0
   let savedPdfs = 0
-  function report() { onProgress({ percent: Math.floor(completed / total * 100), skipped, savedPdfs }) }
+  let warmedPdfs = 0
+  function report() { onProgress({ percent: Math.floor(completed / total * 100), skipped, savedPdfs, warmedPdfs }) }
   report()
 
   const queue = paths.values()
@@ -112,7 +148,13 @@ export async function prefetchData(signal: AbortSignal, onProgress: (progress: P
       savedPdfs++
     } catch {
       signal.throwIfAborted()
-      skipped++
+      try {
+        await warmPdf(cache, path, signal)
+        warmedPdfs++
+      } catch {
+        signal.throwIfAborted()
+        skipped++
+      }
     }
     completed++
     report()
