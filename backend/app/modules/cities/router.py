@@ -1,4 +1,5 @@
 from collections import defaultdict
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -8,7 +9,7 @@ from app.core.dependencies import get_db
 from app.modules.cities import service as city_service
 from app.modules.cities.comparison import Comparison, compare_periods
 from app.modules.cities.model import City
-from app.modules.cities.newspapers import ArchiveCity, NewspaperCatalog, find_issue, issues, list_catalog
+from app.modules.cities.newspapers import ArchiveCity, COVER_DIRECTORY, NewspaperCatalog, find_issue, issues, list_catalog
 from app.modules.cities.source_model import CityMoodSource
 from app.modules.cities.schema import (
     CityCompareRowOut,
@@ -78,6 +79,14 @@ def city_moods(year: int, month: int | None = None, db: Session = Depends(get_db
     for row in rows:
         row["sources"] = list(sources_by_city[row["city_id"]].values())
     return rows
+
+
+@router.get("/newspapers/{issue_id}/cover")
+def newspaper_cover(issue_id: UUID):
+    path = COVER_DIRECTORY / f"{issue_id}.jpg"
+    if path.is_symlink() or not path.is_file():
+        raise HTTPException(status_code=404, detail="Newspaper cover not found")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.get("/newspapers/{filename}")

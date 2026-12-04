@@ -97,7 +97,7 @@ export default function Layout() {
       {!onMap && <footer className="site-footer">
         <span>VEMap · Историческая пресса на карте</span>
       </footer>}
-      {chatStarted && <Suspense fallback={chatOpen && <p role="status" className="atlas-prefetch-notice">Открываем чат…</p>}>
+      {chatStarted && <Suspense fallback={chatOpen && <p role="status" className="atlas-chat-loading">Открываем чат…</p>}>
         <NewspaperChat open={chatOpen} selection={chatSource} onSelect={setChatSource}
           catalog={catalog} catalogError={catalogError} onClose={closeChat} />
       </Suspense>}

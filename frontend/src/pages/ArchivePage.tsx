@@ -6,6 +6,8 @@ import type { NewspaperSource } from '../types'
 import type { LayoutContext } from '../app/Layout'
 import { useOutletContext } from 'react-router-dom'
 
+import NewspaperCover from '../features/NewspaperCover'
+
 const NewspaperReader = lazy(() => import('../features/map/NewspaperReader'))
 
 const highlights1900 = [
@@ -161,7 +163,7 @@ export default function ArchivePage() {
     {catalog && issueId && !issue && <p className="alert error" role="alert">Выпуск не найден в архиве.</p>}
     <div className="atlas-issue-grid">
       {visible.map((item) => <article key={item.id} className="atlas-issue">
-        <div className="atlas-pdf-thumb" aria-hidden="true"><span>PDF</span></div>
+        <NewspaperCover id={item.id} />
         <div>
           <h2>{item.title}</h2>
           {publicationYear(item) && <p>{publicationYear(item)}</p>}

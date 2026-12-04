@@ -268,6 +268,8 @@
 .atlas-issue h2 { overflow-wrap: anywhere; font-size: clamp(1.08rem, 1.65vw, 1.4rem); }
 .atlas-issue .btn { margin-top: auto; }
 .atlas-pdf-thumb { aspect-ratio: 1; display: grid; place-items: center; background: var(--panel-2); color: var(--text-muted); overflow: hidden; }
+.atlas-pdf-thumb > :is(img, span) { grid-area: 1 / 1; }
+.atlas-pdf-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
 .atlas-pdf-thumb canvas { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
 .atlas-pdf-thumb [hidden] { display: none; }
 .atlas-pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 22px; }
@@ -389,30 +391,56 @@
   .atlas-app .wiki-tile { flex-wrap: wrap; }
 }
 .atlas-prefetch {
-  display: flex;
-  justify-content: flex-end;
   flex: none;
   padding: 6px clamp(16px, 4vw, 70px);
-  background: var(--bg);
+  background: var(--bg-soft);
   border-bottom: 1px solid var(--border);
 }
+.atlas-prefetch-inner {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+}
+.atlas-prefetch-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: .79rem;
+  cursor: pointer;
+}
+.atlas-prefetch-option input { margin: 0; accent-color: var(--accent); }
+.atlas-app .atlas-prefetch-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  background: var(--accent-soft);
+  color: var(--text);
+  border-radius: 999px;
+  font-size: .82rem;
+}
+.atlas-prefetch-button svg { width: 15px; height: 15px; }
 .atlas-prefetch-status {
   display: flex;
   align-items: center;
   gap: 9px;
   max-width: 100%;
-  padding: 4px 6px;
 }
 .atlas-prefetch-copy { min-width: 0; font-size: .85rem; }
 .atlas-prefetch-copy p { margin: 2px 0 0; color: var(--text-muted); line-height: 1.35; }
 .atlas-prefetch-status .nav-icon { flex: none; }
 @media (max-width: 550px) {
-  .atlas-prefetch { justify-content: flex-start; }
+  .atlas-prefetch-inner { justify-content: space-between; gap: 5px 9px; }
+  .atlas-prefetch-option { order: 1; }
+  .atlas-prefetch-status { width: 100%; }
+  .atlas-prefetch-status .nav-icon { margin-inline-start: auto; }
 }
-.atlas-prefetch-button { font-size: .82rem; padding: 6px 9px; }
-.atlas-prefetch-notice {
+.atlas-chat-loading {
   position: fixed;
-  inset: auto 16px 16px auto;
+  inset: auto 16px max(16px, env(safe-area-inset-bottom)) auto;
   z-index: 125;
   display: flex;
   align-items: center;
@@ -443,5 +471,3 @@
   border-radius: 50%;
   font-variant-numeric: tabular-nums;
 }
-.atlas-prefetch-notice p { margin: 3px 0 0; font-size: .85rem; }
-.atlas-prefetch-notice button { align-self: flex-start; }

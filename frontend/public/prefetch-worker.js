@@ -7,7 +7,7 @@ self.addEventListener('activate', (event) => {
 
 function isPublicData(path) {
   return path.startsWith('/data/geo/') || /^\/maplibre-gl-(worker|shared)\.mjs$/.test(path) ||
-    /^\/api\/(periods|cities|cities\/moods|data\/cities|regions|newspaper-catalog|map\/\d{4}|newspapers\/[a-f0-9-]+)$/.test(path)
+    /^\/api\/(periods|cities|cities\/moods|data\/cities|regions|newspaper-catalog|map\/\d{4}|newspapers\/[a-f0-9-]+(?:\/cover)?)$/.test(path)
 }
 
 function fresh(response) {
@@ -60,5 +60,5 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
     request.cache === 'reload' || !isPublicData(url.pathname)) return
-  event.respondWith(serve(request, url.pathname.startsWith('/api/newspapers/')).catch(() => fetch(request)))
+  event.respondWith(serve(request, /^\/api\/newspapers\/[a-f0-9-]+$/.test(url.pathname)).catch(() => fetch(request)))
 })

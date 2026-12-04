@@ -22,6 +22,8 @@ const BASE_URL: string = import.meta.env.VITE_API_URL ?? ''
 export const newspaperUrl = (filename: string, page: number) =>
   `${BASE_URL}/api/newspapers/${encodeURIComponent(filename)}#page=${page}`
 
+export const newspaperCoverUrl = (id: string) => `${BASE_URL}/api/newspapers/${encodeURIComponent(id)}/cover`
+
 export interface NewspaperChatMessage {
   role: 'user' | 'assistant'
   content: string

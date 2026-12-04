@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.modules.cities.model import City
 from app.modules.cities.source_model import CityMoodSource, EXAMPLES_DIRECTORY, PDF_DIRECTORY
 
+COVER_DIRECTORY = EXAMPLES_DIRECTORY / "newspaper-covers"
 CORPUS_DIRECTORY = EXAMPLES_DIRECTORY / "newspaper_archive"
 ARCHIVE_ROOTS = (PDF_DIRECTORY, EXAMPLES_DIRECTORY / "terjiman", CORPUS_DIRECTORY / "pdf")
 
