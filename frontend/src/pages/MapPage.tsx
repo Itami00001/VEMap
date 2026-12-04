@@ -21,7 +21,6 @@ const legend = moodLegend()
 type Panel = 'search' | 'legend' | 'sources'
 
 export default function MapPage() {
-  const { periods, period, setPeriod, points, cityMoods, loading, error } = useMapData()
   const [regions, setRegions] = useState<Region[]>([])
   const [cities, setCities] = useState<City[]>([])
   const [cityError, setCityError] = useState(false)
@@ -29,7 +28,9 @@ export default function MapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const cityId = searchParams.get('city')
   const regionId = searchParams.get('region')
-  const periodKey = searchParams.get('period')
+  const onlyNewspaperYears = searchParams.get('view') === 'newspaper-years'
+  const { periods, period, points, cityMoods, loading, error, canShowNewspaperYears } =
+    useMapData(searchParams.get('period'), onlyNewspaperYears)
   const [panel, setPanel] = useState<Panel | null>(() => cityId || regionId ? 'sources' : null)
   const [sourcePdf, setSourcePdf] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -45,10 +46,6 @@ export default function MapPage() {
     })
     return () => controller.abort()
   }, [])
-  useEffect(() => {
-    const requested = periods.find((item) => formatPeriod(item) === periodKey)
-    if (requested) setPeriod(requested)
-  }, [periodKey, periods, setPeriod])
 
   const values = useMemo(() => Object.fromEntries(Object.entries(points)
     .map(([id, point]) => [id, point.mood_index])), [points])
@@ -85,23 +82,32 @@ export default function MapPage() {
     panelButton.current?.focus()
   }
 
-  function selectCity(id: string) {
-    if (id !== cityId) setSourcePdf(null)
-    setSearchParams(period ? { city: id, period: formatPeriod(period) } : { city: id }, { replace: true })
+  function selectLocation(kind: 'city' | 'region', id: string) {
+    if (kind === 'region' || id !== cityId) setSourcePdf(null)
+    setSearchParams((params) => {
+      const updated = new URLSearchParams(params)
+      updated.delete(kind === 'city' ? 'region' : 'city')
+      updated.set(kind, id)
+      if (period && !updated.has('period')) updated.set('period', formatPeriod(period))
+      return updated
+    }, { replace: true })
     setChatOpen(false)
     setPanel('sources')
   }
 
-  function selectRegion(id: string) {
+  function toggleNewspaperYears() {
     setSourcePdf(null)
-    setSearchParams(period ? { region: id, period: formatPeriod(period) } : { region: id }, { replace: true })
-    setChatOpen(false)
-    setPanel('sources')
+    setSearchParams((params) => {
+      const updated = new URLSearchParams(params)
+      if (onlyNewspaperYears) updated.delete('view')
+      else updated.set('view', 'newspaper-years')
+      if (period && !updated.has('period')) updated.set('period', formatPeriod(period))
+      return updated
+    }, { replace: true })
   }
 
   function changePeriod(next: TimePeriod) {
     if (next.year !== period?.year || next.month !== period?.month) setSourcePdf(null)
-    setPeriod(next)
     setSearchParams((params) => {
       const updated = new URLSearchParams(params)
       updated.set('period', formatPeriod(next))
@@ -114,11 +120,11 @@ export default function MapPage() {
       onKeyDown={(event) => { if (event.key === 'Escape' && panel && !chatOpen) closePanel() }}>
       <div className="map-shell atlas-map-shell">
         <MapView values={values} year={period?.year ?? null} month={period?.month ?? null}
-          initialCenter={MAP_CENTER} onRegionClick={selectRegion} onMapReady={setMap} />
+          initialCenter={MAP_CENTER} onRegionClick={(id) => selectLocation('region', id)} onMapReady={setMap} />
         <ForeignMoodRegions map={map} cities={cities} moods={cityMoods} />
         <div className="map-overlay-cities">
           <CityMarkers map={map} cities={cities} cityMoods={cityMoods} loading={loading} error={error !== null}
-            animationPaused={chatOpen} onCityClick={selectCity} />
+            animationPaused={chatOpen} onCityClick={(id) => selectLocation('city', id)} />
         </div>
       </div>
 
@@ -138,11 +144,13 @@ export default function MapPage() {
 
       {(error || loading || noYearData) && <p className="atlas-map-status" role={error ? 'alert' : 'status'}>
         {error ? 'Не удалось загрузить данные за период.' : loading ? 'Загрузка данных…'
-          : <>Для карты за этот год пока нет оценок. <Link to={`/archive/${archiveYear}`}>Газеты за ${archiveYear} год</Link></>}
+          : <>Для карты за этот год пока нет оценок. <Link to={`/archive/${archiveYear}`}>Газеты за {archiveYear} год</Link></>}
       </p>}
 
       <div className="atlas-map-timeline">
-        <TimeSlider periods={periods} value={period} onChange={changePeriod} />
+        <TimeSlider periods={periods} value={period} onChange={changePeriod}
+          onlyNewspaperYears={onlyNewspaperYears}
+          onToggleNewspaperYears={canShowNewspaperYears ? toggleNewspaperYears : undefined} />
       </div>
       <div className="atlas-map-zoom" role="group" aria-label="Масштаб карты">
         <button className="btn" type="button" aria-label="Увеличить масштаб" disabled={!map} onClick={() => map?.zoomIn()}>+</button>
@@ -165,7 +173,7 @@ export default function MapPage() {
           {cityError && <p role="alert">Не удалось загрузить список городов.</p>}
           {!cityError && !matches.length && <p>{cities.length ? 'Города не найдены.' : 'Загружаем города…'}</p>}
           <ul className="atlas-city-results">{matches.slice(0, 25).map((item) =>
-            <li key={item.city_id}><button className="btn" type="button" onClick={() => selectCity(item.city_id)}>{item.name_ru}</button></li>)}</ul>
+            <li key={item.city_id}><button className="btn" type="button" onClick={() => selectLocation('city', item.city_id)}>{item.name_ru}</button></li>)}</ul>
         </>}
         {panel === 'legend' && <>
           <h2>Индекс настроения</h2>
@@ -189,7 +197,7 @@ export default function MapPage() {
         {panel === 'sources' && !cityId && region && <RegionDetails key={region.region_id}
           region={region} period={period} point={points[region.region_id] ?? null} />}
         {panel === 'sources' && archiveYear !== null && (cityId || region) && <p>
-          <Link className="btn" to={`/archive/${archiveYear}`}>Все газеты за ${archiveYear} год</Link>
+          <Link className="btn" to={`/archive/${archiveYear}`}>Все газеты за {archiveYear} год</Link>
         </p>}
         {panel === 'sources' && !cityId && !region && <>
           <h2>Источники</h2>

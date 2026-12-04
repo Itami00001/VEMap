@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../services/api'
 import type { CityMood, MapPoint, TimePeriod } from '../../types'
+import { formatPeriod } from './TimeSlider'
 
 interface PeriodData {
   points: Record<string, MapPoint>
@@ -10,13 +11,22 @@ interface PeriodData {
 const EMPTY_DATA: PeriodData = { points: {}, cityMoods: [] }
 const PERIOD_DEBOUNCE_MS = 200
 
-export function useMapData() {
+function nearestYear(periods: TimePeriod[], year: number) {
+  return periods.reduce<TimePeriod | null>((nearest, candidate) =>
+    !nearest || Math.abs(candidate.year - year) < Math.abs(nearest.year - year) ? candidate : nearest, null)
+}
+
+export function useMapData(periodKey: string | null, onlyNewspaperYears: boolean) {
   const [periods, setPeriods] = useState<TimePeriod[]>([])
-  const [period, setPeriod] = useState<TimePeriod | null>(null)
   const [periodsLoading, setPeriodsLoading] = useState(true)
   const [periodsError, setPeriodsError] = useState<string | null>(null)
   const [result, setResult] = useState<{ key: string; data?: PeriodData; error?: string } | null>(null)
   const cache = useRef(new Map<string, PeriodData>())
+  const annualPeriods = useMemo(() => periods.filter(({ month }) => month === 0), [periods])
+  const requested = periods.find((item) => formatPeriod(item) === periodKey)
+  const period = onlyNewspaperYears
+    ? requested ? nearestYear(annualPeriods, requested.year) : annualPeriods.at(-1) ?? null
+    : requested ?? periods.at(-1) ?? null
   const key = period ? `${period.year}-${period.month ?? 'y'}` : null
 
   useEffect(() => {
@@ -24,7 +34,6 @@ export function useMapData() {
     api.getPeriods(controller.signal).then((items) => {
       if (controller.signal.aborted) return
       setPeriods(items)
-      setPeriod(items.at(-1) ?? null)
       setPeriodsLoading(false)
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
@@ -62,7 +71,9 @@ export function useMapData() {
   const current = result?.key === key ? result : null
   const data = key ? cache.current.get(key) ?? current?.data : undefined
   return {
-    periods, period, setPeriod,
+    periods: onlyNewspaperYears ? annualPeriods : periods,
+    canShowNewspaperYears: annualPeriods.length > 0,
+    period,
     ...data ?? EMPTY_DATA,
     loading: periodsLoading || (key !== null && !data && !current?.error),
     error: periodsError ?? current?.error ?? null,
